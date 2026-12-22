@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>日々売上｜アラブ珈琲</title>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #f7f5f2; --card: #ffffff; --ink: #1f1a17; --ink2: #6b625c; --line: #e4dfda;
+    --cur: #8a4b25; --prev: #b3aca6; --good: #1d7a4a; --bad: #b3261e; --future: #9a928c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171413; --card: #221e1c; --ink: #f2ece7; --ink2: #b2a9a2; --line: #3a3431;
+      --cur: #e09a68; --prev: #6f6863; --good: #5cc48b; --bad: #f08a80; --future: #7d756f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; }
+  .meta { font-size: 12px; color: var(--ink2); }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  select, button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
+  button { cursor: pointer; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile .lab { font-size: 12px; color: var(--ink2); }
+  .tile .val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .sub { font-size: 12px; color: var(--ink2); margin-top: 4px; }
+  .up { color: var(--good); } .down { color: var(--bad); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink2); margin-bottom: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { font-size: 12px; color: var(--ink2); font-weight: 600; background: var(--card); }
+  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+  tr.total td { font-weight: 700; border-top: 2px solid var(--line); }
+  tr.future td { color: var(--future); }
+  .note { font-size: 12px; color: var(--ink2); }
+  #gate { max-width: 420px; margin: 80px auto; text-align: center; }
+  #gate p { color: var(--ink2); }
+  .err { color: var(--bad); font-size: 13px; }
+  svg text { fill: var(--ink2); font-size: 11px; }
+  #tip { position: fixed; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; z-index: 10; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="gate">
+  <h1>日々売上</h1>
+  <p>アラブ珈琲の社内用ページです。登録されたGoogleアカウントでサインインしてください。</p>
+  <button id="signin-btn">Googleでサインイン</button>
+  <p id="gate-error" class="err"></p>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div>
+      <h1>日々売上</h1>
+      <div class="meta" id="asof"></div>
+    </div>
+    <div class="meta"><span id="account-email"></span> <button id="signout-btn">サインアウト</button></div>
+  </header>
+  <main>
+    <div class="row">
+      <label>表示月 <select id="month"></select></label>
+      <span class="note" id="cutoff-note"></span>
+    </div>
+    <div class="tiles" id="tiles"></div>
+
+    <div class="card">
+      <h2>月累計の推移（税抜）</h2>
+      <div class="legend"><span><i style="background:var(--cur)"></i>今年</span><span><i style="background:var(--prev)"></i>前年同月</span></div>
+      <svg id="cumchart" viewBox="0 0 800 260" width="100%" role="img" aria-label="月累計の推移"></svg>
+    </div>
+
+    <div class="card">
+      <h2>分類別（月累計・税抜）</h2>
+      <div class="legend"><span><i style="background:var(--cur)"></i>今年</span><span><i style="background:var(--prev)"></i>前年同期</span></div>
+      <svg id="catchart" viewBox="0 0 800 230" width="100%" role="img" aria-label="分類別の月累計"></svg>
+      <div class="scroll"><table id="cattable"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>日別（税抜）</h2>
+      <div class="scroll"><table id="daytable"></table></div>
+      <p class="note">灰色の行は先日付で入力済みの伝票です（累計には含めていません）。生豆の数量はkg、焙煎豆（コーヒー）はKg数です。</p>
+    </div>
+  </main>
+</div>
+<div id="tip"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCxi3PX1WXL8wjYDMFP863LjSWtyxg9jcU",
+  authDomain: "roast-cost.firebaseapp.com",
+  projectId: "roast-cost",
+  storageBucket: "roast-cost.firebasestorage.app",
+  messagingSenderId: "468771939307",
+  appId: "1:468771939307:web:460cccea2bb58e4b9d6fae"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const $ = id => document.getElementById(id);
+const yen = v => (Math.round(v) < 0 ? "-¥" : "¥") + Math.abs(Math.round(v)).toLocaleString("ja-JP");
+const num = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString("ja-JP");
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
+const SHORT = { "コーヒー": "焙煎豆（コーヒー）", "コーヒー生豆": "生豆", "器具": "器具", "食品": "食品", "その他": "その他" };
+let DATA = null;
+
+$("signin-btn").onclick = () => {
+  $("gate-error").textContent = "";
+  auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => $("gate-error").textContent = "サインインに失敗しました: " + e.message);
+};
+$("signout-btn").onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(user => {
+  if (!user) { $("gate").hidden = false; $("app").hidden = true; return; }
+  $("account-email").textContent = user.email;
+  db.collection("hibi_uriage").doc("current").get().then(doc => {
+    if (!doc.exists) throw new Error("データがまだありません");
+    DATA = JSON.parse(doc.data().data);
+    $("gate").hidden = true; $("app").hidden = false;
+    $("asof").textContent = "データ：" + DATA.cur.ki + "期 " + DATA.asOf + " 出力分";
+    initMonths();
+  }).catch(e => {
+    $("gate").hidden = false; $("app").hidden = true;
+    $("gate-error").textContent = (e.code === "permission-denied") ? "このアカウント（" + user.email + "）には閲覧権限がありません。" : "読み込みに失敗しました: " + e.message;
+  });
+});
+
+function todayKey() {
+  const d = new Date();
+  return "" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+}
+
+function initMonths() {
+  const months = [...new Set(Object.keys(DATA.cur.days).map(k => k.slice(0, 6)))].sort();
+  const t = todayKey().slice(0, 6);
+  const sel = $("month");
+  sel.innerHTML = months.map(m => `<option value="${m}">${m.slice(0, 4)}年${+m.slice(4)}月</option>`).join("");
+  sel.value = months.includes(t) ? t : months.filter(m => m <= t).pop() || months[months.length - 1];
+  sel.onchange = render;
+  render();
+}
+
+function dayTotal(cs) { return Object.values(cs).reduce((s, v) => s + v[0], 0); }
+function sumRange(days, from, to) {
+  const out = { total: 0, cats: {} };
+  DATA.cats.forEach(c => out.cats[c] = [0, 0, 0]);
+  for (const [d, cs] of Object.entries(days)) {
+    if (d < from || d > to) continue;
+    for (const [c, v] of Object.entries(cs)) { const o = out.cats[c] || (out.cats[c] = [0, 0, 0]); o[0] += v[0]; o[1] += v[1]; o[2] += v[2]; out.total += v[0]; }
+  }
+  return out;
+}
+function prevYearKey(k) { return (+k.slice(0, 4) - 1) + k.slice(4); }
+function kiStart(k) { // 9月始まり
+  const y = +k.slice(0, 4), m = +k.slice(4, 6);
+  return (m >= 9 ? y : y - 1) + "0901";
+}
+function ratioHtml(a, b) {
+  if (!(b > 0) || a < 0) return "—";
+  const p = pct(a, b);
+  return `<span class="${p >= 100 ? "up" : "down"}">${p}%</span>`;
+}
+
+function render() {
+  const m = $("month").value, today = todayKey();
+  const cut = m === today.slice(0, 6) ? today : m + "31";
+  const cutDay = +cut.slice(6);
+  const pm = prevYearKey(m);
+  const curM = sumRange(DATA.cur.days, m + "01", cut);
+  const prevM = sumRange(DATA.prev.days, pm + "01", prevYearKey(cut));
+  const prevFull = sumRange(DATA.prev.days, pm + "01", pm + "31");
+  const ks = kiStart(m + "01");
+  const curKi = sumRange(DATA.cur.days, ks, cut);
+  const prevKi = sumRange(DATA.prev.days, prevYearKey(ks), prevYearKey(cut));
+  const future = sumRange(DATA.cur.days, today + "_", m + "31"); // 今日より後
+  $("cutoff-note").textContent = m === today.slice(0, 6) ? `今日（${+today.slice(4, 6)}/${cutDay}）までの累計。前年も同じ日までで比較しています。` : "";
+
+  $("tiles").innerHTML = `
+    <div class="tile"><div class="lab">当月累計（税抜）</div><div class="val">${yen(curM.total)}</div>
+      <div class="sub">前年同期 ${yen(prevM.total)}・前年比 ${ratioHtml(curM.total, prevM.total)}</div></div>
+    <div class="tile"><div class="lab">前年同月の月合計</div><div class="val">${yen(prevFull.total)}</div>
+      <div class="sub">達成率 ${prevFull.total ? Math.round(curM.total / prevFull.total * 1000) / 10 + "%" : "—"}</div></div>
+    <div class="tile"><div class="lab">${DATA.cur.ki}期 期累計（税抜）</div><div class="val">${yen(curKi.total)}</div>
+      <div class="sub">前年同期 ${yen(prevKi.total)}・前年比 ${ratioHtml(curKi.total, prevKi.total)}</div></div>
+    <div class="tile"><div class="lab">焙煎豆 / 生豆（当月・kg）</div><div class="val">${num(curM.cats["コーヒー"][1], 0)} / ${num(curM.cats["コーヒー生豆"][2], 0)}</div>
+      <div class="sub">前年同期 ${num(prevM.cats["コーヒー"][1])} / ${num(prevM.cats["コーヒー生豆"][2])} kg</div></div>
+    ${future.total ? `<div class="tile"><div class="lab">先日付の伝票（当月・累計外）</div><div class="val">${yen(future.total)}</div></div>` : ""}`;
+
+  // 分類表
+  let rows = DATA.cats.map(c => {
+    const a = curM.cats[c], b = prevM.cats[c];
+    return `<tr><td>${SHORT[c] || c}</td><td>${yen(a[0])}</td><td>${yen(b[0])}</td><td>${ratioHtml(a[0], b[0])}</td><td>${curM.total ? Math.round(a[0] / curM.total * 1000) / 10 + "%" : "—"}</td></tr>`;
+  }).join("");
+  $("cattable").innerHTML = `<tr><th>分類</th><th>当月累計</th><th>前年同期</th><th>前年比</th><th>構成比</th></tr>${rows}
+    <tr class="total"><td>合計</td><td>${yen(curM.total)}</td><td>${yen(prevM.total)}</td><td>${ratioHtml(curM.total, prevM.total)}</td><td>100%</td></tr>`;
+
+  // 日別表
+  const dkeys = Object.keys(DATA.cur.days).filter(k => k.startsWith(m)).sort();
+  const g = (cs, c, i) => (cs[c] ? cs[c][i] : 0);
+  const wd = "日月火水木金土";
+  rows = dkeys.map(k => {
+    const cs = DATA.cur.days[k], dt = new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6));
+    return `<tr class="${k > today ? "future" : ""}"><td>${+k.slice(4, 6)}/${+k.slice(6)}（${wd[dt.getDay()]}）</td><td><b>${yen(dayTotal(cs))}</b></td>
+      <td>${yen(g(cs, "コーヒー", 0))}</td><td>${num(g(cs, "コーヒー", 1))}</td><td>${yen(g(cs, "コーヒー生豆", 0))}</td><td>${num(g(cs, "コーヒー生豆", 2))}</td>
+      <td>${yen(g(cs, "器具", 0))}</td><td>${yen(g(cs, "食品", 0))}</td><td>${yen(g(cs, "その他", 0))}</td></tr>`;
+  }).join("");
+  $("daytable").innerHTML = `<tr><th>日付</th><th>合計</th><th>焙煎豆</th><th>焙煎豆kg</th><th>生豆</th><th>生豆kg</th><th>器具</th><th>食品</th><th>その他</th></tr>${rows}
+    <tr class="total"><td>累計</td><td>${yen(curM.total)}</td><td>${yen(curM.cats["コーヒー"][0])}</td><td>${num(curM.cats["コーヒー"][1])}</td><td>${yen(curM.cats["コーヒー生豆"][0])}</td><td>${num(curM.cats["コーヒー生豆"][2])}</td><td>${yen(curM.cats["器具"][0])}</td><td>${yen(curM.cats["食品"][0])}</td><td>${yen(curM.cats["その他"][0])}</td></tr>`;
+
+  drawCum(m, pm, cutDay);
+  drawCat(curM, prevM);
+}
+
+function cumSeries(days, ym, lastDay) {
+  const out = []; let s = 0;
+  for (let d = 1; d <= lastDay; d++) {
+    const cs = days[ym + String(d).padStart(2, "0")];
+    if (cs) s += dayTotal(cs);
+    out.push(s);
+  }
+  return out;
+}
+function niceMax(v) { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); return Math.ceil(v / p * 2) / 2 * p; }
+const fmtMan = v => (v >= 10000 ? Math.round(v / 10000).toLocaleString("ja-JP") + "万" : Math.round(v).toLocaleString("ja-JP"));
+
+function drawCum(m, pm, cutDay) {
+  const svg = $("cumchart"), W = 800, H = 260, L = 56, R = 16, T = 12, B = 28;
+  const dim = new Date(+m.slice(0, 4), +m.slice(4), 0).getDate();
+  const cur = cumSeries(DATA.cur.days, m, Math.min(cutDay, dim));
+  const prev = cumSeries(DATA.prev.days, pm, dim);
+  const ymax = niceMax(Math.max(...cur, ...prev, 1));
+  const x = d => L + (d - 1) / (dim - 1) * (W - L - R), y = v => T + (1 - v / ymax) * (H - T - B);
+  let s = "";
+  for (let i = 0; i <= 4; i++) { const v = ymax * i / 4; s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmtMan(v)}</text>`; }
+  [1, 5, 10, 15, 20, 25, dim].forEach(d => s += `<text x="${x(d)}" y="${H - 8}" text-anchor="middle">${d}日</text>`);
+  const path = arr => arr.map((v, i) => (i ? "L" : "M") + x(i + 1).toFixed(1) + "," + y(v).toFixed(1)).join("");
+  s += `<path d="${path(prev)}" fill="none" stroke="var(--prev)" stroke-width="2"/>`;
+  s += `<path d="${path(cur)}" fill="none" stroke="var(--cur)" stroke-width="2"/>`;
+  if (cur.length) s += `<circle cx="${x(cur.length)}" cy="${y(cur[cur.length - 1])}" r="4" fill="var(--cur)" stroke="var(--card)" stroke-width="2"/>`;
+  s += `<line id="xh" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink2)" stroke-width="1" visibility="hidden"/>`;
+  s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="cumhit"/>`;
+  svg.innerHTML = s;
+  const tip = $("tip"), xh = svg.querySelector("#xh");
+  const hit = svg.querySelector("#cumhit");
+  const move = ev => {
+    const p = ev.touches ? ev.touches[0] : ev, r = svg.getBoundingClientRect();
+    const sx = (p.clientX - r.left) / r.width * W;
+    const d = Math.max(1, Math.min(dim, Math.round((sx - L) / (W - L - R) * (dim - 1) + 1)));
+    xh.setAttribute("x1", x(d)); xh.setAttribute("x2", x(d)); xh.setAttribute("visibility", "visible");
+    tip.style.display = "block"; tip.style.left = (p.clientX + 12) + "px"; tip.style.top = (p.clientY + 12) + "px";
+    tip.innerHTML = `<b>${+m.slice(4)}/${d}まで</b><br>今年 ${d <= cur.length ? yen(cur[d - 1]) : "—"}<br>前年 ${yen(prev[d - 1] || 0)}`;
+  };
+  const leave = () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); };
+  hit.onmousemove = move; hit.ontouchmove = move; hit.onmouseleave = leave; hit.ontouchend = leave;
+}
+
+function drawCat(curM, prevM) {
+  const svg = $("catchart"), W = 800, L = 130, R = 110, rowH = 42, T = 8;
+  const cats = DATA.cats, H = T + cats.length * rowH;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const vmax = niceMax(Math.max(...cats.map(c => Math.max(curM.cats[c][0], prevM.cats[c][0])), 1));
+  const x = v => L + Math.max(0, v) / vmax * (W - L - R);
+  let s = "";
+  cats.forEach((c, i) => {
+    const y0 = T + i * rowH, a = curM.cats[c][0], b = prevM.cats[c][0];
+    s += `<text x="${L - 8}" y="${y0 + 18}" text-anchor="end" style="fill:var(--ink)">${SHORT[c] || c}</text>`;
+    s += `<rect x="${L}" y="${y0 + 4}" width="${Math.max(1, x(a) - L)}" height="14" rx="3" fill="var(--cur)"><title>今年 ${yen(a)}</title></rect>`;
+    s += `<rect x="${L}" y="${y0 + 20}" width="${Math.max(1, x(b) - L)}" height="10" rx="3" fill="var(--prev)"><title>前年同期 ${yen(b)}</title></rect>`;
+    s += `<text x="${x(Math.max(a, b)) + 6}" y="${y0 + 16}" style="fill:var(--ink)">${fmtMan(a)}円</text>`;
+    s += `<text x="${x(Math.max(a, b)) + 6}" y="${y0 + 30}">${fmtMan(b)}円</text>`;
+  });
+  svg.innerHTML = s;
+}
+</script>
+</body>
+</html>
