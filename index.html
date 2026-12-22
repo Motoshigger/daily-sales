@@ -223,23 +223,20 @@ function render() {
   const curM = sumRange(DATA.cur.days, m + "01", cut);
   const prevM = sumRange(DATA.prev.days, pm + "01", prevYearKey(cut));
   const prevFull = sumRange(DATA.prev.days, pm + "01", pm + "31");
-  const ks = kiStart(m + "01");
-  const curKi = sumRange(DATA.cur.days, ks, cut);
-  const prevKi = sumRange(DATA.prev.days, prevYearKey(ks), prevYearKey(cut));
   const future = sumRange(DATA.cur.days, today + "_", m + "31"); // 今日より後
   $("cutoff-note").textContent = m === today.slice(0, 6) ? `今日（${+today.slice(4, 6)}/${cutDay}）までの累計。前年も同じ日までで比較しています。` : "";
 
+  const tip = "伝票の日付が明日以降になっているけれど、SMILEにはもう入力されている伝票（納品日を決めて先に作った分など）の合計です。まだ日付が来ていないので本日時点の当月累計・予算進捗には含めていません。日付が来れば自動で累計に入るので、「これから売上になる予定の金額」と見てください。";
+  const fullM = curM.total + future.total;
   $("tiles").innerHTML = `
-    <div class="tile"><div class="lab">当月累計（税抜）</div><div class="val">${yen(curM.total)}</div>
+    <div class="tile"><div class="lab">当月累計（本日時点・税抜）</div><div class="val">${yen(curM.total)}</div>
       <div class="sub">前年同期 ${yen(prevM.total)}・前年比 ${ratioHtml(curM.total, prevM.total)}</div></div>
-    <div class="tile"><div class="lab">前年同月の月合計</div><div class="val">${yen(prevFull.total)}</div>
-      <div class="sub">達成率 ${prevFull.total ? Math.round(curM.total / prevFull.total * 1000) / 10 + "%" : "—"}</div></div>
-    <div class="tile"><div class="lab">${DATA.cur.ki}期 期累計（税抜）</div><div class="val">${yen(curKi.total)}</div>
-      <div class="sub">前年同期 ${yen(prevKi.total)}・前年比 ${ratioHtml(curKi.total, prevKi.total)}</div></div>
+    <div class="tile tip" tabindex="0" data-tip="${tip}"><div class="lab">先日付の伝票（明日以降の予定） <span class="ibtn">i</span></div><div class="val">${yen(future.total)}</div>
+      <div class="sub">${future.total ? "入力済みで、まだ日付が来ていない伝票" : "なし"}</div></div>
+    <div class="tile"><div class="lab">当月累計（本日まで＋先日付）</div><div class="val">${yen(fullM)}</div>
+      <div class="sub">前年同月の月合計 ${yen(prevFull.total)}・対比 ${prevFull.total ? Math.round(fullM / prevFull.total * 1000) / 10 + "%" : "—"}</div></div>
     <div class="tile"><div class="lab">焙煎豆 / 生豆（当月・kg）</div><div class="val">${num(curM.cats["コーヒー"][1], 0)} / ${num(curM.cats["コーヒー生豆"][2], 0)}</div>
-      <div class="sub">前年同期 ${num(prevM.cats["コーヒー"][1])} / ${num(prevM.cats["コーヒー生豆"][2])} kg</div></div>
-    ${future.total ? `<div class="tile tip" tabindex="0" data-tip="伝票の日付が明日以降になっているけれど、SMILEにはもう入力されている伝票（納品日を決めて先に作った分など）の合計です。まだ日付が来ていないので当月累計・予算進捗には含めていません。日付が来れば自動で累計に入るので、「これから売上になる予定の金額」と見てください。"><div class="lab">先日付の伝票（当月・累計外） <span class="ibtn">i</span></div><div class="val">${yen(future.total)}</div>
-      <div class="sub">累計＋予定 ${yen(curM.total + future.total)}</div></div>` : ""}`;
+      <div class="sub">前年同期 ${num(prevM.cats["コーヒー"][1])} / ${num(prevM.cats["コーヒー生豆"][2])} kg</div></div>`;
 
   // 分類表
   let rows = CATORDER.map(c => {
