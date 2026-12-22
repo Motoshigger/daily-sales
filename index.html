@@ -55,6 +55,10 @@
   .rb .fill { position: absolute; left: 0; top: 3px; height: 12px; background: var(--cur); border-radius: 3px; }
   .rb .mark { position: absolute; top: -3px; width: 2px; height: 24px; background: var(--ink); }
   .rb .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .tip { position: relative; cursor: help; }
+  .tip .ibtn { display: inline-block; width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 50%; border: 1px solid var(--ink2); font-size: 10px; font-style: italic; font-weight: 700; color: var(--ink2); }
+  .tip:hover::after, .tip:focus::after { content: attr(data-tip); position: absolute; right: 0; top: calc(100% + 6px); width: min(320px, 80vw); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.6; box-shadow: 0 4px 14px rgba(0,0,0,.18); z-index: 20; white-space: normal; }
+  .tip:focus { outline: none; }
   #gate { max-width: 420px; margin: 80px auto; text-align: center; }
   #gate p { color: var(--ink2); }
   .err { color: var(--bad); font-size: 13px; }
@@ -234,7 +238,8 @@ function render() {
       <div class="sub">前年同期 ${yen(prevKi.total)}・前年比 ${ratioHtml(curKi.total, prevKi.total)}</div></div>
     <div class="tile"><div class="lab">焙煎豆 / 生豆（当月・kg）</div><div class="val">${num(curM.cats["コーヒー"][1], 0)} / ${num(curM.cats["コーヒー生豆"][2], 0)}</div>
       <div class="sub">前年同期 ${num(prevM.cats["コーヒー"][1])} / ${num(prevM.cats["コーヒー生豆"][2])} kg</div></div>
-    ${future.total ? `<div class="tile"><div class="lab">先日付の伝票（当月・累計外）</div><div class="val">${yen(future.total)}</div></div>` : ""}`;
+    ${future.total ? `<div class="tile tip" tabindex="0" data-tip="伝票の日付が明日以降になっているけれど、SMILEにはもう入力されている伝票（納品日を決めて先に作った分など）の合計です。まだ日付が来ていないので当月累計・予算進捗には含めていません。日付が来れば自動で累計に入るので、「これから売上になる予定の金額」と見てください。"><div class="lab">先日付の伝票（当月・累計外） <span class="ibtn">i</span></div><div class="val">${yen(future.total)}</div>
+      <div class="sub">累計＋予定 ${yen(curM.total + future.total)}</div></div>` : ""}`;
 
   // 分類表
   let rows = CATORDER.map(c => {
