@@ -22,7 +22,10 @@
   header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
   header h1 { font-size: 18px; margin: 0; }
   .meta { font-size: 12px; color: var(--ink2); }
-  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .two > .card { min-width: 0; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; gap: 0; } }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px; }
   .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   select, button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
   button { cursor: pointer; }
@@ -104,17 +107,19 @@
     <section id="dailyView">
     <div class="tiles" id="tiles"></div>
 
+    <div class="two">
     <div class="card">
       <h2>月累計の推移（税抜）</h2>
       <div class="legend"><span><i style="background:var(--cur)"></i>今年</span><span><i style="background:var(--prev)"></i>前年同月</span></div>
-      <svg id="cumchart" viewBox="0 0 800 260" width="100%" role="img" aria-label="月累計の推移"></svg>
+      <svg id="cumchart" viewBox="0 0 540 260" width="100%" role="img" aria-label="月累計の推移"></svg>
     </div>
 
     <div class="card">
       <h2>分類別（月累計・税抜）</h2>
       <div class="legend"><span><i style="background:var(--cur)"></i>今年</span><span><i style="background:var(--prev)"></i>前年同期</span></div>
-      <svg id="catchart" viewBox="0 0 800 230" width="100%" role="img" aria-label="分類別の月累計"></svg>
+      <svg id="catchart" viewBox="0 0 540 230" width="100%" role="img" aria-label="分類別の月累計"></svg>
       <div class="scroll"><table id="cattable"></table></div>
+    </div>
     </div>
 
     <div class="card">
@@ -379,7 +384,7 @@ function niceMax(v) { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log1
 const fmtMan = v => (v >= 10000 ? Math.round(v / 10000).toLocaleString("ja-JP") + "万" : Math.round(v).toLocaleString("ja-JP"));
 
 function drawCum(m, pm, cutDay) {
-  const svg = $("cumchart"), W = 800, H = 260, L = 56, R = 16, T = 12, B = 28;
+  const svg = $("cumchart"), W = 540, H = 260, L = 56, R = 16, T = 12, B = 28;
   const dim = new Date(+m.slice(0, 4), +m.slice(4), 0).getDate();
   const cur = cumSeries(DATA.cur.days, m, Math.min(cutDay, dim));
   const prev = cumSeries(DATA.prev.days, pm, dim);
@@ -410,7 +415,7 @@ function drawCum(m, pm, cutDay) {
 }
 
 function drawCat(curM, prevM) {
-  const svg = $("catchart"), W = 800, L = 130, R = 110, rowH = 42, T = 8;
+  const svg = $("catchart"), W = 540, L = 112, R = 72, rowH = 42, T = 8;
   const cats = DATA.cats, H = T + cats.length * rowH;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const vmax = niceMax(Math.max(...cats.map(c => Math.max(curM.cats[c][0], prevM.cats[c][0])), 1));
