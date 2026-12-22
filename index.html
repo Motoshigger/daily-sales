@@ -150,6 +150,7 @@ const num = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString("ja
 const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
 const SHORT = { "コーヒー": "焙煎豆（コーヒー）", "コーヒー生豆": "生豆", "器具": "器具", "食品": "食品", "その他": "その他" };
 let DATA = null;
+const CATORDER = ["コーヒー", "コーヒー生豆", "器具", "食品", "その他"];
 
 $("signin-btn").onclick = () => {
   $("gate-error").textContent = "";
@@ -192,7 +193,7 @@ function initMonths() {
 function dayTotal(cs) { return Object.values(cs).reduce((s, v) => s + v[0], 0); }
 function sumRange(days, from, to) {
   const out = { total: 0, cats: {} };
-  DATA.cats.forEach(c => out.cats[c] = [0, 0, 0]);
+  CATORDER.forEach(c => out.cats[c] = [0, 0, 0]);
   for (const [d, cs] of Object.entries(days)) {
     if (d < from || d > to) continue;
     for (const [c, v] of Object.entries(cs)) { const o = out.cats[c] || (out.cats[c] = [0, 0, 0]); o[0] += v[0]; o[1] += v[1]; o[2] += v[2]; out.total += v[0]; }
@@ -236,7 +237,7 @@ function render() {
     ${future.total ? `<div class="tile"><div class="lab">先日付の伝票（当月・累計外）</div><div class="val">${yen(future.total)}</div></div>` : ""}`;
 
   // 分類表
-  let rows = DATA.cats.map(c => {
+  let rows = CATORDER.map(c => {
     const a = curM.cats[c], b = prevM.cats[c];
     return `<tr><td>${SHORT[c] || c}</td><td>${yen(a[0])}</td><td>${yen(b[0])}</td><td>${ratioHtml(a[0], b[0])}</td><td>${curM.total ? Math.round(a[0] / curM.total * 1000) / 10 + "%" : "—"}</td></tr>`;
   }).join("");
@@ -362,7 +363,7 @@ function renderBudget(m, today) {
   const rep = sel.value, rk = rep === "全体" ? null : rep;
   rows = "";
   let t = [0, 0, 0, 0, 0];
-  DATA.cats.forEach(c => {
+  CATORDER.forEach(c => {
     const b = budOf(rep, c, i), a = actOf(m + "01", to, rk, c), kb2 = kiBud(rep, c), ka2 = actOf(ks, to, rk, c);
     t = [t[0] + b, t[1] + b * f, t[2] + a, t[3] + kb2, t[4] + ka2];
     rows += `<tr><td>${SHORT[c] || c}</td><td>${yen(b)}</td><td>${yen(a)}</td><td>${rate(a, b * f)}</td><td>${yen(kb2)}</td><td>${yen(ka2)}</td><td>${rate(ka2, kb2)}</td></tr>`;
@@ -416,7 +417,7 @@ function drawCum(m, pm, cutDay) {
 
 function drawCat(curM, prevM) {
   const svg = $("catchart"), W = 540, L = 112, R = 72, rowH = 42, T = 8;
-  const cats = DATA.cats, H = T + cats.length * rowH;
+  const cats = CATORDER, H = T + cats.length * rowH;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const vmax = niceMax(Math.max(...cats.map(c => Math.max(curM.cats[c][0], prevM.cats[c][0])), 1));
   const x = v => L + Math.max(0, v) / vmax * (W - L - R);
